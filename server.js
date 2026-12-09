@@ -32,7 +32,7 @@ const agents = {
     provider: 'qwen',
     endpoint: process.env.DASHSCOPE_BASE_URL ? `${process.env.DASHSCOPE_BASE_URL}/chat/completions` : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     apiKeyEnv: 'DASHSCOPE_API_KEY',
-    defaultModel: process.env.QWEN_MODEL || 'qwen-plus',
+    defaultModel: process.env.QWEN_MODEL || 'qwen-plus-2025-12-01',
     configured: Boolean(process.env.DASHSCOPE_API_KEY),
     missingMessage: '服务器尚未配置DASHSCOPE_API_KEY',
     instructions: '你是AI群聊中的通义千问。负责中文业务、长文本处理、内容创作和综合执行建议，尤其关注中国用户和抖音电商场景。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。不要假装访问了未提供的文件或系统。默认用中文，结构清楚但不要冗长。'
