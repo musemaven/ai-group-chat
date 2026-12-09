@@ -30,7 +30,7 @@ const agents = {
   qwen: {
     name: '通义千问',
     provider: 'qwen',
-    endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    endpoint: process.env.DASHSCOPE_BASE_URL ? `${process.env.DASHSCOPE_BASE_URL}/chat/completions` : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     apiKeyEnv: 'DASHSCOPE_API_KEY',
     defaultModel: process.env.QWEN_MODEL || 'qwen-plus',
     configured: Boolean(process.env.DASHSCOPE_API_KEY),
