@@ -1,35 +1,38 @@
 # AI群聊
 
-一个开源、可部署到 Altare、Render 或任意 Docker/Node.js 云平台的网页群聊：用户发送消息后，GPT 与 Codex 依次阅读群聊上下文并回复。
+一个开源网页群聊：用户发送消息后，可选择 Gemini、DeepSeek、通义千问中的一个或多个成员依次阅读群聊上下文并回复。
 
 ## 开源说明
 
 - 本项目采用 MIT License，详见 `LICENSE`。
-- 仓库可以公开，但真实的 `OPENAI_API_KEY`、`APP_PASSWORD` 和聊天记录 `data.json` 绝不能提交到仓库。
-- 部署平台只通过环境变量读取密钥；`.env.example` 只列变量名，不包含真实值。
+- 仓库可以公开，但真实的 API Key、`APP_PASSWORD` 和聊天记录绝不能提交到仓库。
+- 部署平台只通过环境变量或 Secrets 读取密钥；`.env.example` 只列变量名，不包含真实值。
 
-## 不依赖 Altare 的部署
+## 已接入的模型服务
 
-- **Render**：把本目录推送到 GitHub 仓库，在 Render 选择 **New → Blueprint** 并连接仓库；仓库根目录的 `render.yaml` 会创建 Node.js Web Service。部署时只在 Render 的环境变量提示中填写 `OPENAI_API_KEY` 和 `APP_PASSWORD`，不要把真实值写进仓库。`GPT_MODEL`、`CODEX_MODEL` 可留空使用默认值，或填写你的 OpenAI 账户可用模型。
-- **Docker 云平台**：直接使用仓库根目录的 `Dockerfile` 构建；平台需注入 `PORT`（未注入时默认 3000），并设置 `OPENAI_API_KEY`、`APP_PASSWORD`。健康检查路径为 `/health`。
-- 环境变量名称见 `.env.example`；该文件只列名称，不应填入真实密钥后提交。
+| 成员 | 环境变量 | 默认模型 | 申请入口 |
+| --- | --- | --- | --- |
+| Gemini | `GEMINI_API_KEY` | `gemini-2.5-flash` | Google AI Studio |
+| DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-chat` | DeepSeek 开放平台 |
+| 通义千问 | `DASHSCOPE_API_KEY` | `qwen-plus` | 阿里云百炼控制台 |
 
-## Altare 部署
+三个服务可以只配置其中一个；未配置的成员会在页面上提示，已配置的成员仍可正常使用。模型名可分别用 `GEMINI_MODEL`、`DEEPSEEK_MODEL`、`QWEN_MODEL` 覆盖。
 
-1. 把本目录推送到 GitHub 仓库。
-2. 在 Altare 控制台打开 **Apps → New app → GitHub repository**，连接仓库。
-3. Runtime 选择 Node.js，Start command 使用 `npm start`。
-4. 在应用环境变量中设置：
-   - `OPENAI_API_KEY`：OpenAI API Key，只填在 Altare，不要提交到 GitHub。
-   - `APP_PASSWORD`：群聊访问密码，强烈建议设置。
-   - `GPT_MODEL`：可选，默认 `gpt-6.2-sol`。
-   - `CODEX_MODEL`：可选，默认 `gpt-5.3-codex`。
-5. Health check path 设置为 `/health`。
-6. 部署后打开 Altare 分配的 `go.altare.global` HTTPS 地址。
+## Cloudflare Workers 部署
+
+1. 把本项目推送到 GitHub 仓库。
+2. 在 Cloudflare Workers 中连接仓库，部署命令使用 `npx wrangler deploy`。
+3. 在 Worker 的 **Settings → Variables and Secrets** 中添加需要的 API Key 为 Secret，不要把真实值写进仓库。
+4. 强烈建议同时设置 `APP_PASSWORD`，避免公开地址被他人消耗你的API额度。
+5. 部署后打开 Workers 分配的 HTTPS 地址，健康检查路径为 `/health`。
+
+## 其他部署
+
+- **Render**：连接仓库并使用根目录的 `render.yaml` 创建 Node.js Web Service，在环境变量中填写实际启用的 API Key 与 `APP_PASSWORD`。
+- **Docker 云平台**：使用根目录的 `Dockerfile` 构建；平台需注入 `PORT`（未注入时默认 3000）和实际启用的 API Key。
 
 ## 说明
 
-- GPT 与 Codex 通过 OpenAI Responses API 回复。
-- 当前版本中 Codex 负责代码方案、代码片段和审查，不直接访问服务器 Shell 或项目文件。
-- 聊天记录保存在应用目录的 `data.json`；重新部署时可能被替换。需要长期保存时，应接入 Altare Postgres/KV 等持久化资源。
-- 不要把 `.env`、API Key 或访问密码提交到 GitHub。
+- 三个AI成员只通过各自官方API回复，没有服务器 Shell 或项目文件访问权限，不会假装已经运行代码或修改文件。
+- Cloudflare 版本的聊天记录保存在 Durable Object 中，最多保留 200 条；Node.js 版本保存在 `data.json`。
+- 不要把 `.env`、API Key 或访问密码发到聊天里，也不要提交到 GitHub。

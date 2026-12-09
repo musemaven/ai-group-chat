@@ -1,1 +1,1 @@
-{"description":"A lightweight open-source web group chat where GPT and Codex reply in sequence.","engines":{"node":">=20"},"license":"MIT","name":"ai-group-chat","scripts":{"check":"node --check server.js","start":"node server.js"},"type":"commonjs","version":"1.0.0"}
+{"description":"A lightweight open-source web group chat where Gemini, DeepSeek, and Qwen reply in sequence.","engines":{"node":">=20"},"license":"MIT","name":"ai-group-chat","scripts":{"check":"node --check server.js","start":"node server.js"},"type":"commonjs","version":"1.0.0"}

@@ -4,23 +4,34 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const PORT = Number(process.env.PORT || 3000);
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const MAX_MESSAGES = 200;
 
 const agents = {
-  gpt: {
-    name: 'GPT',
-    defaultModel: process.env.GPT_MODEL || 'gpt-6.2-sol',
-    instructions:
-      '你是AI群聊中的GPT。负责分析、规划、写作和综合判断。阅读完整群聊上下文，直接回应用户；如果Codex已经发言，可以补充、纠正或总结。不要假装执行了代码或访问了未提供的文件。默认用中文，结构清楚但不要冗长。'
+  gemini: {
+    name: 'Gemini',
+    provider: 'gemini',
+    defaultModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    configured: Boolean(process.env.GEMINI_API_KEY),
+    missingMessage: '服务器尚未配置GEMINI_API_KEY',
+    instructions: '你是AI群聊中的Gemini。负责通用分析、多模态理解、规划和综合判断。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。不要假装执行了代码或访问了未提供的文件。默认用中文，结构清楚但不要冗长。'
   },
-  codex: {
-    name: 'Codex',
-    defaultModel: process.env.CODEX_MODEL || 'gpt-5.3-codex',
-    instructions:
-      '你是AI群聊中的Codex。负责编程、架构、调试和代码审查。阅读完整群聊上下文，给出可执行的代码、命令、文件结构和验证步骤。当前群聊没有给你服务器Shell或项目文件访问权限，不要假装已经运行代码或修改文件；需要执行时明确说明缺少什么。默认用中文。'
+  deepseek: {
+    name: 'DeepSeek',
+    provider: 'deepseek',
+    defaultModel: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+    configured: Boolean(process.env.DEEPSEEK_API_KEY),
+    missingMessage: '服务器尚未配置DEEPSEEK_API_KEY',
+    instructions: '你是AI群聊中的DeepSeek。负责深度推理、编程、架构和调试。阅读完整群聊上下文，给出可执行的分析、代码、命令和验证步骤。当前群聊没有给你服务器Shell或项目文件访问权限，不要假装已经运行代码或修改文件。默认用中文。'
+  },
+  qwen: {
+    name: '通义千问',
+    provider: 'qwen',
+    defaultModel: process.env.QWEN_MODEL || 'qwen-plus',
+    configured: Boolean(process.env.DASHSCOPE_API_KEY),
+    missingMessage: '服务器尚未配置DASHSCOPE_API_KEY',
+    instructions: '你是AI群聊中的通义千问。负责中文业务、长文本处理、内容创作和综合执行建议，尤其关注中国用户和抖音电商场景。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。不要假装访问了未提供的文件或系统。默认用中文，结构清楚但不要冗长。'
   }
 };
 
@@ -88,46 +99,62 @@ function transcript() {
     .join('\n\n');
 }
 
-function extractOutputText(data) {
-  if (typeof data.output_text === 'string' && data.output_text.trim()) {
-    return data.output_text.trim();
-  }
-  const parts = [];
-  for (const item of data.output || []) {
-    for (const content of item.content || []) {
-      if (content.type === 'output_text' && content.text) parts.push(content.text);
-    }
-  }
-  return parts.join('\n').trim();
+function extractChatText(data) {
+  return data?.choices?.[0]?.message?.content?.trim() || '';
+}
+
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  return parts.map((part) => part.text || '').join('\n').trim();
+}
+
+async function askOpenAICompatible(agent, model) {
+  const isDeepSeek = agent.provider === 'deepseek';
+  const endpoint = isDeepSeek
+    ? 'https://api.deepseek.com/chat/completions'
+    : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+  const apiKey = isDeepSeek ? process.env.DEEPSEEK_API_KEY : process.env.DASHSCOPE_API_KEY;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: model || agent.defaultModel,
+      messages: [
+        { role: 'system', content: agent.instructions },
+        { role: 'user', content: `以下是AI群聊记录，请以${agent.name}身份回复最新话题：\n\n${transcript()}` }
+      ],
+      stream: false
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || `${agent.name} API请求失败（${response.status}）`);
+  const text = extractChatText(data);
+  if (!text) throw new Error(`${agent.name}没有返回文本`);
+  return text;
+}
+
+async function askGemini(agent, model) {
+  const selectedModel = model || agent.defaultModel;
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: agent.instructions }] },
+      contents: [{ role: 'user', parts: [{ text: `以下是AI群聊记录，请以${agent.name}身份回复最新话题：\n\n${transcript()}` }] }]
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || `Gemini API请求失败（${response.status}）`);
+  const text = extractGeminiText(data);
+  if (!text) throw new Error('Gemini没有返回文本');
+  return text;
 }
 
 async function askAgent(agentId, model) {
-  if (!OPENAI_API_KEY) {
-    throw new Error('服务器尚未配置OPENAI_API_KEY');
-  }
   const agent = agents[agentId];
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${OPENAI_API_KEY}`,
-      'content-type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: model || agent.defaultModel,
-      instructions: agent.instructions,
-      input: `以下是AI群聊记录，请以${agent.name}身份回复最新话题：\n\n${transcript()}`,
-      store: false
-    })
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detail = data?.error?.message || `OpenAI API请求失败（${response.status}）`;
-    throw new Error(detail);
-  }
-  const text = extractOutputText(data);
-  if (!text) throw new Error(`${agent.name}没有返回文本`);
-  return text;
+  if (!agent.configured) throw new Error(agent.missingMessage);
+  if (agent.provider === 'gemini') return askGemini(agent, model);
+  return askOpenAICompatible(agent, model);
 }
 
 function addMessage(author, role, content) {
@@ -158,13 +185,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/config' && req.method === 'GET') {
+    const providers = Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, {
+      name: agent.name,
+      configured: agent.configured,
+      model: agent.defaultModel
+    }]));
     return sendJson(res, 200, {
       passwordRequired: Boolean(APP_PASSWORD),
-      openAIConfigured: Boolean(OPENAI_API_KEY),
-      models: {
-        gpt: agents.gpt.defaultModel,
-        codex: agents.codex.defaultModel
-      }
+      providers,
+      models: Object.fromEntries(Object.entries(providers).map(([id, item]) => [id, item.model])),
+      configuredCount: Object.values(providers).filter((item) => item.configured).length
     });
   }
 
@@ -189,7 +219,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/chat' && req.method === 'POST') {
       const body = await readJson(req);
       const content = String(body.content || '').trim();
-      const requested = Array.isArray(body.agents) ? body.agents : ['gpt', 'codex'];
+      const requested = Array.isArray(body.agents) ? body.agents : ['gemini', 'deepseek', 'qwen'];
       const selected = [...new Set(requested)].filter((id) => agents[id]);
       if (!content) return sendJson(res, 400, { error: '消息不能为空' });
       if (!selected.length) return sendJson(res, 400, { error: '至少选择一个AI成员' });

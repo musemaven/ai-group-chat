@@ -9,11 +9,17 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: OPENAI_API_KEY
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DASHSCOPE_API_KEY
         sync: false
       - key: APP_PASSWORD
         sync: false
-      - key: GPT_MODEL
+      - key: GEMINI_MODEL
         sync: false
-      - key: CODEX_MODEL
+      - key: DEEPSEEK_MODEL
+        sync: false
+      - key: QWEN_MODEL
         sync: false
