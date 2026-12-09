@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: ai-group-chat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: GPT_MODEL
+        sync: false
+      - key: CODEX_MODEL
+        sync: false

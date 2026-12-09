@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI群聊</title>
+  <style>
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b0d12; color: #f4f6fb; }
+    main { max-width: 920px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+    header { padding: 18px; border-bottom: 1px solid #242936; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    h1 { font-size: 20px; margin: 0; }
+    .sub { color: #98a2b3; font-size: 13px; margin-top: 4px; }
+    button, input, textarea { font: inherit; }
+    button { border: 0; border-radius: 10px; padding: 10px 14px; background: #ff6a00; color: white; cursor: pointer; }
+    button.secondary { background: #202634; color: #dbe2ef; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .message { max-width: 86%; padding: 12px 14px; border-radius: 16px; background: #171c27; white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; }
+    .message.user { align-self: flex-end; background: #24365f; }
+    .message.gpt { border-left: 3px solid #10a37f; }
+    .message.codex { border-left: 3px solid #7c5cff; }
+    .author { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+    .empty { color: #98a2b3; text-align: center; margin: auto; line-height: 1.7; }
+    form { border-top: 1px solid #242936; padding: 14px; display: grid; gap: 10px; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    label { color: #cbd5e1; font-size: 14px; }
+    textarea, input { width: 100%; border: 1px solid #30384a; border-radius: 12px; background: #111622; color: #f4f6fb; padding: 12px; }
+    textarea { min-height: 84px; resize: vertical; }
+    details { color: #98a2b3; font-size: 13px; }
+    .models { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    #status { color: #fda4af; min-height: 20px; font-size: 13px; }
+    @media (max-width: 640px) { .message { max-width: 94%; } .models { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>AI群聊</h1>
+      <div class="sub">你 · GPT · Codex</div>
+    </div>
+    <button class="secondary" id="clear" type="button">清空</button>
+  </header>
+  <section id="messages" aria-live="polite"></section>
+  <form id="form">
+    <div class="row">
+      <label><input type="checkbox" id="use-gpt" checked> GPT</label>
+      <label><input type="checkbox" id="use-codex" checked> Codex</label>
+    </div>
+    <textarea id="content" placeholder="输入消息，例如：帮我设计一个港美股行情Agent，GPT负责方案，Codex负责代码结构。"></textarea>
+    <details>
+      <summary>模型与访问设置</summary>
+      <div class="models">
+        <label>GPT模型<input id="gpt-model"></label>
+        <label>Codex模型<input id="codex-model"></label>
+        <label>访问密码<input id="password" type="password" autocomplete="current-password"></label>
+      </div>
+    </details>
+    <div id="status"></div>
+    <button id="send" type="submit">发送到群聊</button>
+  </form>
+</main>
+<script>
+  const messagesEl = document.querySelector('#messages');
+  const statusEl = document.querySelector('#status');
+  const passwordEl = document.querySelector('#password');
+  passwordEl.value = localStorage.getItem('ai-group-password') || '';
+
+  function headers() {
+    return { 'content-type': 'application/json', 'x-app-password': passwordEl.value };
+  }
+  function render(messages) {
+    messagesEl.innerHTML = '';
+    if (!messages.length) {
+      messagesEl.innerHTML = '<div class="empty">群聊已准备好。<br>发送第一条消息，GPT和Codex会依次回复。</div>';
+      return;
+    }
+    for (const message of messages) {
+      const el = document.createElement('article');
+      el.className = `message ${message.role}`;
+      const author = document.createElement('div');
+      author.className = 'author';
+      author.textContent = message.author;
+      const content = document.createElement('div');
+      content.textContent = message.content;
+      el.append(author, content);
+      messagesEl.append(el);
+    }
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  async function load() {
+    const config = await fetch('/api/config').then(r => r.json());
+    document.querySelector('#gpt-model').value = localStorage.getItem('gpt-model') || config.models.gpt;
+    document.querySelector('#codex-model').value = localStorage.getItem('codex-model') || config.models.codex;
+    if (!config.openAIConfigured) statusEl.textContent = '服务器尚未配置OPENAI_API_KEY。';
+    const response = await fetch('/api/messages', { headers: headers() });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || '加载失败');
+    render(data.messages);
+  }
+  document.querySelector('#form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const content = document.querySelector('#content').value.trim();
+    if (!content) return;
+    const agents = [];
+    if (document.querySelector('#use-gpt').checked) agents.push('gpt');
+    if (document.querySelector('#use-codex').checked) agents.push('codex');
+    const models = {
+      gpt: document.querySelector('#gpt-model').value.trim(),
+      codex: document.querySelector('#codex-model').value.trim()
+    };
+    localStorage.setItem('ai-group-password', passwordEl.value);
+    localStorage.setItem('gpt-model', models.gpt);
+    localStorage.setItem('codex-model', models.codex);
+    const button = document.querySelector('#send');
+    button.disabled = true;
+    button.textContent = 'AI正在回复…';
+    statusEl.textContent = '';
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ content, agents, models })
+      });
+      const data = await response.json();
+      if (data.messages) {
+        document.querySelector('#content').value = '';
+        await load();
+      }
+      if (data.errors?.length) statusEl.textContent = data.errors.map(e => `${e.agent}：${e.error}`).join('；');
+      else if (!response.ok) statusEl.textContent = data.error || '发送失败';
+    } catch (error) {
+      statusEl.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = '发送到群聊';
+    }
+  });
+  document.querySelector('#clear').addEventListener('click', async () => {
+    if (!confirm('确定清空群聊记录吗？')) return;
+    await fetch('/api/messages', { method: 'DELETE', headers: headers() });
+    render([]);
+  });
+  load().catch(error => { statusEl.textContent = error.message; render([]); });
+</script>
+</body>
+</html>
