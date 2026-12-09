@@ -1,0 +1,16 @@
+name = "ai-group-chat"
+main = "src/worker.js"
+compatibility_date = "2026-12-09"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "CHAT_ROOM"
+class_name = "ChatRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChatRoom"]
