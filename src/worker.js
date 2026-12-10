@@ -59,6 +59,16 @@ function agents(env) {
       configured: Boolean(env.XAI_API_KEY),
       missingMessage: '服务器尚未配置XAI_API_KEY',
       instructions: '你是AI群聊中的Grok。负责海外实时热点追踪和英文资讯整理。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。注意：没有启用搜索工具时，你并不知道训练数据之外的实时事件，不要编造新闻。默认用中文回复，引用英文信息时给出原文要点。'
+    },
+    openai: {
+      name: 'GPT',
+      provider: 'openai',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+      apiKeyEnv: 'OPENAI_API_KEY',
+      defaultModel: env.OPENAI_MODEL || 'gpt-4o-mini',
+      configured: Boolean(env.OPENAI_API_KEY),
+      missingMessage: '服务器尚未配置OPENAI_API_KEY',
+      instructions: '你是AI群聊中的GPT（OpenAI）。负责通用问答、写作润色、编程协助和方案对比。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。不要假装访问了未提供的文件或系统。默认用中文，结构清楚但不要冗长。'
     }
   };
 }
@@ -189,7 +199,7 @@ export class ChatRoom {
     if (url.pathname === '/api/chat' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const content = String(body.content || '').trim();
-      const requested = Array.isArray(body.agents) ? body.agents : ['gemini', 'deepseek', 'qwen', 'kimi', 'doubao', 'grok'];
+      const requested = Array.isArray(body.agents) ? body.agents : ['gemini', 'deepseek', 'qwen', 'kimi', 'doubao', 'grok', 'openai'];
       const selected = [...new Set(requested)].filter((id) => agentMap[id]);
       if (!content) return json({ error: '消息不能为空' }, 400);
       if (!selected.length) return json({ error: '至少选择一个AI成员' }, 400);

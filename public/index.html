@@ -25,6 +25,7 @@
     .message.kimi { border-left: 3px solid #a78bfa; }
     .message.doubao { border-left: 3px solid #38bdf8; }
     .message.grok { border-left: 3px solid #d1d5db; }
+    .message.openai { border-left: 3px solid #10a37f; }
     .author { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
     .empty { color: #98a2b3; text-align: center; margin: auto; line-height: 1.7; }
     form { border-top: 1px solid #242936; padding: 14px; display: grid; gap: 10px; }
@@ -43,7 +44,7 @@
   <header>
     <div>
       <h1>AI群聊</h1>
-      <div class="sub">你 · Gemini · DeepSeek · 通义千问 · Kimi · 豆包 · Grok</div>
+      <div class="sub">你 · Gemini · DeepSeek · 通义千问 · Kimi · 豆包 · Grok · GPT</div>
     </div>
     <button class="secondary" id="clear" type="button">清空</button>
   </header>
@@ -56,6 +57,7 @@
       <label><input type="checkbox" id="use-kimi" checked> Kimi</label>
       <label><input type="checkbox" id="use-doubao" checked> 豆包</label>
       <label><input type="checkbox" id="use-grok" checked> Grok</label>
+      <label><input type="checkbox" id="use-openai" checked> GPT</label>
     </div>
     <textarea id="content" placeholder="输入消息，例如：帮我设计一个港美股行情Agent，并比较各个AI的方案。"></textarea>
     <details>
@@ -67,6 +69,7 @@
         <label>Kimi模型<input id="kimi-model"></label>
         <label>豆包模型<input id="doubao-model"></label>
         <label>Grok模型<input id="grok-model"></label>
+        <label>GPT模型<input id="openai-model"></label>
         <label>访问密码<input id="password" type="password" autocomplete="current-password"></label>
       </div>
     </details>
@@ -110,6 +113,7 @@
     document.querySelector('#kimi-model').value = localStorage.getItem('kimi-model') || config.models.kimi;
     document.querySelector('#doubao-model').value = localStorage.getItem('doubao-model') || config.models.doubao;
     document.querySelector('#grok-model').value = localStorage.getItem('grok-model') || config.models.grok;
+    document.querySelector('#openai-model').value = localStorage.getItem('openai-model') || config.models.openai;
     const missing = Object.values(config.providers || {}).filter(item => !item.configured).map(item => item.name);
     if (missing.length) statusEl.textContent = `尚未配置：${missing.join('、')}。已配置的AI仍可使用。`;
     const response = await fetch('/api/messages', { headers: headers() });
@@ -128,13 +132,15 @@
     if (document.querySelector('#use-kimi').checked) agents.push('kimi');
     if (document.querySelector('#use-doubao').checked) agents.push('doubao');
     if (document.querySelector('#use-grok').checked) agents.push('grok');
+    if (document.querySelector('#use-openai').checked) agents.push('openai');
     const models = {
       gemini: document.querySelector('#gemini-model').value.trim(),
       deepseek: document.querySelector('#deepseek-model').value.trim(),
       qwen: document.querySelector('#qwen-model').value.trim(),
       kimi: document.querySelector('#kimi-model').value.trim(),
       doubao: document.querySelector('#doubao-model').value.trim(),
-      grok: document.querySelector('#grok-model').value.trim()
+      grok: document.querySelector('#grok-model').value.trim(),
+      openai: document.querySelector('#openai-model').value.trim()
     };
     localStorage.setItem('ai-group-password', passwordEl.value);
     localStorage.setItem('gemini-model', models.gemini);
@@ -143,6 +149,7 @@
     localStorage.setItem('kimi-model', models.kimi);
     localStorage.setItem('doubao-model', models.doubao);
     localStorage.setItem('grok-model', models.grok);
+    localStorage.setItem('openai-model', models.openai);
     const button = document.querySelector('#send');
     button.disabled = true;
     button.textContent = 'AI正在回复…';
