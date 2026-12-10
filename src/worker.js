@@ -45,7 +45,7 @@ function agents(env) {
       provider: 'doubao',
       endpoint: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
       apiKeyEnv: 'ARK_API_KEY',
-      defaultModel: env.DOUBAO_MODEL || 'doubao-1.5-pro-32k-250115',
+      defaultModel: env.DOUBAO_MODEL || 'doubao-seed-2-1-pro-260628',
       configured: Boolean(env.ARK_API_KEY),
       missingMessage: '服务器尚未配置ARK_API_KEY',
       instructions: '你是AI群聊中的豆包。负责短视频文案、抖音内容策划和中文创作。阅读完整群聊上下文，直接回应用户；如果其他AI已经发言，可以补充、纠正或总结。不要假装访问了未提供的文件或系统。默认用中文，表达生动但不要冗长。'
